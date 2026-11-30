@@ -29,6 +29,11 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-11-30
+
+A requirement or task whose issue is created again keeps its comment history in Jiku. An installation
+upgraded from 1.3.1 keeps working exactly as before, with the same mapping and state.
+
 ### Fixed
 
 - **A requirement or task whose issue is recreated elsewhere keeps its comments in Jiku.** When a

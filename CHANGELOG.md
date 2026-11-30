@@ -29,6 +29,12 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-30
+
+Moving a mapped project to another GitHub Project is safe: the new Project's cards take Jiku's state
+and priority. An installation upgraded from 1.3.0 keeps working exactly as before, with the same
+mapping and state.
+
 ### Fixed
 
 - **Moving a project to another GitHub Project no longer wipes priorities in Jiku.** The new

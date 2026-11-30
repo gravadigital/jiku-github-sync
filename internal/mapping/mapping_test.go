@@ -202,3 +202,52 @@ projects:
 		}
 	}
 }
+
+func TestImportFilter(t *testing.T) {
+	f, err := Parse([]byte(`
+projects:
+  - { jikuProject: 1, repos: [a/b], defaultRepo: a/b }
+  - jikuProject: 2
+    repos: [a/c]
+    defaultRepo: a/c
+    importFilter: { assignees: [Alice-Dev], labels: [jiku] }
+  - jikuProject: 3
+    repos: [a/d]
+    defaultRepo: a/d
+    importFilter: { labels: [jiku, cliente] }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.Project(1).ImportAllowed(nil, nil) {
+		t.Fatal("without a filter every issue is imported")
+	}
+	p := f.Project(2)
+	for _, c := range []struct {
+		assignees, labels []string
+		want              bool
+	}{
+		{nil, nil, false},
+		{[]string{"alice-dev"}, nil, true},
+		{[]string{"bob-dev"}, []string{"JIKU"}, true},
+		{[]string{"bob-dev"}, []string{"bug"}, false},
+	} {
+		if got := p.ImportAllowed(c.assignees, c.labels); got != c.want {
+			t.Errorf("assignees %v labels %v: got %v, want %v", c.assignees, c.labels, got, c.want)
+		}
+	}
+	if f.Project(3).ImportAllowed([]string{"alice-dev"}, nil) || !f.Project(3).ImportAllowed(nil, []string{"cliente"}) {
+		t.Fatal("a labels-only filter ignores assignees")
+	}
+
+	_, err = Parse([]byte(`
+projects:
+  - { jikuProject: 1, repos: [a/b], defaultRepo: a/b, importFilter: {} }
+  - { jikuProject: 2, repos: [a/c], defaultRepo: a/c, importFilter: { labels: [" "] } }
+`))
+	for _, want := range []string{"projects[0].importFilter needs at least one assignee or label", "projects[1].importFilter.labels[0] is empty"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected %q in %v", want, err)
+		}
+	}
+}

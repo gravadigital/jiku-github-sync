@@ -25,10 +25,12 @@ type Issue struct {
 	ClosedBy    string
 	IssueType   string
 	Labels      []string
-	HTMLURL     string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	IsPR        bool
+	// Assignees are the logins of the people assigned to the issue.
+	Assignees []string
+	HTMLURL   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	IsPR      bool
 	// ParentRepo and ParentNumber are the parent issue, when this one is a sub-issue.
 	ParentRepo   string
 	ParentNumber int
@@ -81,8 +83,9 @@ type restIssue struct {
 	Labels      []struct {
 		Name string `json:"name"`
 	} `json:"labels"`
-	RepositoryURL  string  `json:"repository_url"`
-	ParentIssueURL *string `json:"parent_issue_url"`
+	Assignees      []restUser `json:"assignees"`
+	RepositoryURL  string     `json:"repository_url"`
+	ParentIssueURL *string    `json:"parent_issue_url"`
 }
 
 func (r *restIssue) toIssue(repo string) *Issue {
@@ -107,6 +110,9 @@ func (r *restIssue) toIssue(repo string) *Issue {
 	}
 	for _, l := range r.Labels {
 		i.Labels = append(i.Labels, l.Name)
+	}
+	for _, a := range r.Assignees {
+		i.Assignees = append(i.Assignees, a.Login)
 	}
 	if i.Repo == "" {
 		i.Repo = repoFromURL(r.RepositoryURL)
@@ -203,6 +209,21 @@ func (c *Client) OrgIssueTypes(ctx context.Context, org string) ([]string, error
 		if t.IsEnabled == nil || *t.IsEnabled {
 			names = append(names, t.Name)
 		}
+	}
+	return names, nil
+}
+
+// ListLabels lists the names of a repository's labels.
+func (c *Client) ListLabels(ctx context.Context, repo string) ([]string, error) {
+	raw, err := getAll[struct {
+		Name string `json:"name"`
+	}](ctx, c, "/repos/"+repo+"/labels?per_page=100")
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(raw))
+	for _, l := range raw {
+		names = append(names, l.Name)
 	}
 	return names, nil
 }

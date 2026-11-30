@@ -132,6 +132,59 @@ func TestPlan(t *testing.T) {
 	}
 }
 
+func TestPlanWithImportFilter(t *testing.T) {
+	labelled := issue(3, "Con etiqueta", "")
+	labelled.Labels = []string{"Jiku"}
+	assigned := issue(4, "Asignado", "")
+	assigned.Assignees = []string{"alice-dev"}
+	gh := &fakeGH{issues: []*github.Issue{
+		issue(1, "Mismo título", ""),
+		issue(2, "Creado por el conector", text.IssueBody("x", 12)),
+		labelled,
+		assigned,
+		issue(5, "Sin nada", ""),
+	}}
+	jk := &fakeJiku{reqs: []*jiku.Requirement{
+		req(11, "Mismo título", "analisis", "public"),
+		req(12, "otro nombre", "desarrollo", "public"),
+	}}
+	cfg, err := mapping.Parse([]byte(`
+projects:
+  - jikuProject: 7
+    repos: [acme/api]
+    defaultRepo: acme/api
+    importFilter: { assignees: [alice-dev], labels: [jiku] }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, err := Build(context.Background(), Deps{GitHub: gh, Jiku: jk, Store: state.New(state.NewMem())}, cfg.Project(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.Link) != 1 || pl.Link[0].Req.ID != 12 || pl.Link[0].Reason != "marker" {
+		t.Fatalf("only the connector's own issue is linked (by marker, filter or not): %+v", pl.Link)
+	}
+	if len(pl.Export) != 1 || pl.Export[0].ID != 11 {
+		t.Fatalf("an issue left out by the filter is not linked by title: the requirement creates its own, got %+v", pl.Export)
+	}
+	var imp []int
+	for _, is := range pl.Import {
+		imp = append(imp, is.Number)
+	}
+	if len(imp) != 2 || imp[0] != 3 || imp[1] != 4 {
+		t.Fatalf("import: %v (only what meets the filter)", imp)
+	}
+	if pl.Filtered != 2 {
+		t.Fatalf("filtered: %d", pl.Filtered)
+	}
+	var out bytes.Buffer
+	pl.Render(&out)
+	if !strings.Contains(out.String(), "quedan afuera por importFilter: 2") {
+		t.Errorf("render lacks the filtered count:\n%s", out.String())
+	}
+}
+
 func TestEstimate(t *testing.T) {
 	if got := estimate(10, time.Second); got != 10*time.Second {
 		t.Errorf("10 creations at 1s: %s", got)

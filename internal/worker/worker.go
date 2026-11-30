@@ -29,6 +29,7 @@ type GitHub interface {
 	ListItems(ctx context.Context, projectID string) ([]*github.Item, error)
 	GetRepo(ctx context.Context, repo string) (*github.Repo, error)
 	OrgIssueTypes(ctx context.Context, org string) ([]string, error)
+	ListLabels(ctx context.Context, repo string) ([]string, error)
 	IssueParents(ctx context.Context, repo string) ([]github.IssueParent, error)
 	ListSubIssues(ctx context.Context, repo string, number int) ([]*github.Issue, error)
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 
 	"github.com/gravadigital/jiku-github-sync/internal/github"
 	"github.com/gravadigital/jiku-github-sync/internal/mapping"
@@ -36,6 +37,7 @@ type Finding struct {
 type GitHub interface {
 	GetRepo(ctx context.Context, repo string) (*github.Repo, error)
 	OrgIssueTypes(ctx context.Context, org string) ([]string, error)
+	ListLabels(ctx context.Context, repo string) ([]string, error)
 	ProjectSchema(ctx context.Context, projectID string) (*github.ProjectSchema, error)
 }
 
@@ -72,6 +74,10 @@ func project(ctx context.Context, gh GitHub, p *mapping.Project) []Finding {
 			add(OK, "repo %s (%s)", r, repo.Visibility)
 		}
 		orgs[mapping.Owner(r)] = true
+	}
+
+	if p.ImportFilter != nil {
+		checkLabels(ctx, gh, p, add)
 	}
 
 	fm := p.Fields
@@ -216,4 +222,33 @@ func valuesOf(m map[string]*string) []string {
 		}
 	}
 	return out
+}
+
+// checkLabels compares the labels the mapping names (importFilter.labels) with the labels of the
+// project's repos.
+func checkLabels(ctx context.Context, gh GitHub, p *mapping.Project, add func(Level, string, ...any)) {
+	has := map[string]map[string]bool{} // repo -> label (lower case)
+	for _, r := range p.Repos {
+		ls, err := gh.ListLabels(ctx, r)
+		if err != nil {
+			add(Warn, "labels de %s: no se pudieron leer (%v)", r, err)
+			continue
+		}
+		has[r] = map[string]bool{}
+		for _, l := range ls {
+			has[r][strings.ToLower(l)] = true
+		}
+	}
+	if f := p.ImportFilter; f != nil {
+		for _, l := range f.Labels {
+			found := false
+			for _, set := range has {
+				found = found || set[strings.ToLower(l)]
+			}
+			if !found && len(has) > 0 {
+				add(Warn, "importFilter.labels %q no existe en ningún repo: ningún issue entra por ese label", l)
+			}
+		}
+		add(OK, "importFilter: se importan los issues asignados a %v o con algún label de %v", f.Assignees, f.Labels)
+	}
 }

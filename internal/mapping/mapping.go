@@ -92,6 +92,9 @@ type Project struct {
 	// Tasks turns on the sync of the requirements' public tasks with sub-issues. Without it (the
 	// default) tasks are not synced and a sub-issue is imported like any other issue.
 	Tasks *TasksConfig `yaml:"tasks"`
+	// ImportFilter limits which new issues of the repos become requirements. Without it (the
+	// default) every new issue does.
+	ImportFilter *ImportFilter `yaml:"importFilter"`
 
 	// Fields is the resolved preset (nil when none). Filled by Load.
 	Fields *FieldMapping `yaml:"-"`
@@ -112,6 +115,39 @@ type TasksConfig struct {
 	InitialSync string `yaml:"initialSync"`
 	// IssueType is the issue type given to the sub-issues created from tasks (optional).
 	IssueType string `yaml:"issueType"`
+}
+
+// ImportFilter is which issues of the repos are brought to Jiku: an issue that meets at least one
+// condition (assigned to one of Assignees, or carrying one of Labels). It decides only what comes
+// in: a pair keeps syncing when its issue stops meeting it, and the sub-issues of a synced issue
+// follow their parent.
+type ImportFilter struct {
+	// Assignees are GitHub logins.
+	Assignees []string `yaml:"assignees"`
+	// Labels are label names.
+	Labels []string `yaml:"labels"`
+}
+
+// ImportAllowed reports whether an issue with these assignees and labels is brought to Jiku:
+// always without a filter; with one, when it meets at least one condition. Logins and labels are
+// compared ignoring case, as GitHub does.
+func (p *Project) ImportAllowed(assignees, labels []string) bool {
+	f := p.ImportFilter
+	if f == nil {
+		return true
+	}
+	return anyEqualFold(f.Assignees, assignees) || anyEqualFold(f.Labels, labels)
+}
+
+func anyEqualFold(want, have []string) bool {
+	for _, w := range want {
+		for _, h := range have {
+			if strings.EqualFold(w, h) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // TasksEnabled reports whether the project syncs tasks.
@@ -318,6 +354,13 @@ func (f *File) validate() error {
 				errs = append(errs, fmt.Errorf("%s.tasks.initialSync: %q is not plan, apply or off", at, p.Tasks.InitialSync))
 			}
 		}
+		if f := p.ImportFilter; f != nil {
+			if len(f.Assignees) == 0 && len(f.Labels) == 0 {
+				errs = append(errs, fmt.Errorf("%s.importFilter needs at least one assignee or label (without the section every issue is imported)", at))
+			}
+			errs = append(errs, blankNames(at+".importFilter.assignees", f.Assignees)...)
+			errs = append(errs, blankNames(at+".importFilter.labels", f.Labels)...)
+		}
 		if p.GithubProjectRef != "" {
 			ref, err := ParseProjectRef(p.GithubProjectRef)
 			switch {
@@ -341,6 +384,17 @@ func (f *File) validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// blankNames reports empty entries of a list of names.
+func blankNames(at string, names []string) []error {
+	var errs []error
+	for i, n := range names {
+		if strings.TrimSpace(n) == "" {
+			errs = append(errs, fmt.Errorf("%s[%d] is empty", at, i))
+		}
+	}
+	return errs
 }
 
 func (s *StatusMapping) validate(at string, states []string) []error {

@@ -61,6 +61,14 @@ func (e *Engine) ImportIssue(ctx context.Context, p *mapping.Project, is *github
 		return nil, err
 	}
 
+	// Checked after the recoveries above: an issue the connector created is linked whether or not
+	// it meets the filter. One left out now is imported if it meets it later (its labels or
+	// assignees change its updated_at, so the poll or the webhook brings it back).
+	if !p.ImportAllowed(is.Assignees, is.Labels) {
+		log.Debug("issue left out by the project's importFilter")
+		return nil, nil
+	}
+
 	// The attachments are copied before the requirement exists; a provisional link collects which
 	// files they became.
 	tmp := &state.Link{Repo: is.Repo, Number: is.Number}

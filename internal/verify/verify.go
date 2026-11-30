@@ -143,6 +143,9 @@ func Run(ctx context.Context, gh engine.GitHub, ghl lister, jk jiku.API, st *sta
 					continue
 				}
 			}
+			if !p.ImportAllowed(is.Assignees, is.Labels) {
+				continue // left out by the project's importFilter: not expected to have a pair
+			}
 			r.Missing = append(r.Missing, fmt.Sprintf("issue abierto %s#%d sin requisito: %q", is.Repo, is.Number, is.Title))
 		}
 	}

@@ -90,6 +90,7 @@ func (f *fakeGH) byNum(repo string, n int) *github.Issue {
 func cp(is *github.Issue) *github.Issue {
 	c := *is
 	c.Labels = append([]string(nil), is.Labels...)
+	c.Assignees = append([]string(nil), is.Assignees...)
 	return &c
 }
 

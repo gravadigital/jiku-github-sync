@@ -47,7 +47,7 @@ func (w *Worker) initialSync(ctx context.Context, projectID int64) error {
 		log.Warn("initial sync plan: skipped", "reason", s)
 	}
 	log.Info("initial sync plan",
-		"link", len(pl.Link), "createIssues", len(pl.Export), "createRequirements", len(pl.Import), "skipped", len(pl.Skipped),
+		"link", len(pl.Link), "createIssues", len(pl.Export), "createRequirements", len(pl.Import), "skipped", len(pl.Skipped), "filtered", pl.Filtered,
 		"commentsToGithub", pl.CommentsToGitHub, "commentsToJiku", pl.CommentsToJiku,
 		"githubCreates", pl.GitHubCreates, "jikuCreates", pl.JikuCreates, "estimate", pl.Estimate.String(),
 		"mailsNote", "every comment copied into Jiku notifies the requirement's subscribers")

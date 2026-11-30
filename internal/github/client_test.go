@@ -130,6 +130,29 @@ func TestIssueTypePayload(t *testing.T) {
 	}
 }
 
+func TestAssigneesAreRead(t *testing.T) {
+	c := newTest(t, func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"number":1,"assignees":[{"login":"alice-dev"},{"login":"bob-dev"}]}`)
+	})
+	is, err := c.GetIssue(context.Background(), "o/r", 1)
+	if err != nil || len(is.Assignees) != 2 || is.Assignees[1] != "bob-dev" {
+		t.Fatalf("assignees %+v err %v", is, err)
+	}
+}
+
+func TestListLabels(t *testing.T) {
+	c := newTest(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/labels" {
+			t.Errorf("path %s", r.URL.Path)
+		}
+		fmt.Fprint(w, `[{"name":"bug"},{"name":"from-jiku"}]`)
+	})
+	ls, err := c.ListLabels(context.Background(), "o/r")
+	if err != nil || len(ls) != 2 || ls[1] != "from-jiku" {
+		t.Fatalf("labels %v err %v", ls, err)
+	}
+}
+
 func TestGraphQLErrorsAndNotFound(t *testing.T) {
 	c := newTest(t, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)

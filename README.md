@@ -20,7 +20,7 @@ properties).
 | # | Rule | Direction |
 |---|---|---|
 | R1 | Every **public** requirement of a mapped project creates its issue in the project's `defaultRepo`. Internal ones never leave Jiku | Jiku → GitHub |
-| R2 | Every **new issue** of a mapped repo creates a **public** requirement | GitHub → Jiku |
+| R2 | Every **new issue** of a mapped repo creates a **public** requirement; with `importFilter`, only those assigned to one of its people or carrying one of its labels (see below) | GitHub → Jiku |
 | R3 | When the project maps a GitHub Project, the issue is added to it | GitHub |
 | R4 | A requirement that becomes internal stops syncing (a note is left on the issue); one that becomes public creates its issue, or revives its old pair | Jiku → GitHub |
 | R5 | Title, description, state, priority, type: **the latest change wins** | ↔ |
@@ -146,6 +146,21 @@ projects:
     fieldMapping: my-board
 ```
 
+**Which issues come in** (`importFilter`, optional): without it every new issue of the repos
+becomes a requirement. With it, only an issue that meets **at least one** condition: assigned to
+one of `assignees` (GitHub logins) or carrying one of `labels` (case is ignored). An issue that
+meets it later — labelled or assigned after it was opened — comes in then. The filter decides only
+what comes in: a linked pair keeps syncing when its issue stops meeting it, the sub-issues of a
+synced issue follow their parent (they become tasks without meeting it), and an issue the
+connector created is always linked. The initial sync and `verify` leave out the same issues,
+and `check-config` warns about labels of `importFilter` that do not exist in the repos.
+
+```yaml
+projects:
+  - jikuProject: 123
+    importFilter: { assignees: [alice-dev], labels: [jiku] }
+```
+
 `githubProject` is the Project as its page shows it: `owner/number` (`acme-org/12`), its URL
 (`https://github.com/orgs/acme-org/projects/12`), or its node id (`PVT_…`). The connector looks the
 node id up with the project's credentials on start and on every reload of the mapping.
@@ -188,8 +203,9 @@ jiku-github-sync healthcheck                     queries /readyz (Docker HEALTHC
 jiku-github-sync version
 ```
 
-- **`check-config`**: that every repo is readable (and whether it is public), that every field
-  and option the mapping names exists, which Project options have no mapping, which issue types
+- **`check-config`**: that every repo is readable (and whether it is public), that the labels
+  of `importFilter` exist in the repos, that every field and option the mapping
+  names exists, which Project options have no mapping, which issue types
   the organization has. Run it when mapping a project and after any change to its board.
 - **`sync-inicial`**: one-time sync of everything **open** that already exists, both ways, with its
   comments (their original date goes in the attribution). It prints a plan first — what is

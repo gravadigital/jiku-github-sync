@@ -29,6 +29,22 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+### Added
+
+- **`importFilter` per project: which GitHub issues come to Jiku.** With it, a new issue of the
+  repos becomes a requirement only when it meets at least one condition: assigned to one of
+  `assignees` or carrying one of `labels` (case is ignored). One that meets it later (labelled or
+  assigned after it was opened) comes in then. It decides only what comes in: linked pairs keep
+  syncing, the sub-issues of a synced issue still become tasks, and the connector's own issues are
+  always linked. The initial sync's plan leaves the same issues out (and counts them), and `verify`
+  does not report them as unpaired.
+- `check-config` warns about labels of `importFilter` missing from the repos.
+
+### Notes for existing installations
+
+- `importFilter` is optional: a mapping without it works exactly as before, and the state kept in
+  Jiku's KV does not change.
+
 ## [1.2.0] - 2026-11-25
 
 The GitHub Project of a mapped project can be named as its page shows it. An installation upgraded

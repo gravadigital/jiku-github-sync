@@ -108,6 +108,15 @@ projects:
     # A requirement and an issue that already exist are linked only when their titles are
     # exactly the same (and unique on each side); everything else is created on the other side.
     initialSync: plan
+    # Which new issues of the repos are brought to Jiku (optional: without it, every one). An issue
+    # comes in when it meets AT LEAST ONE condition: assigned to one of `assignees` (GitHub logins)
+    # or carrying one of `labels`, ignoring case. One that meets it later (labelled or assigned
+    # after it was opened) comes in then. It decides only what comes in: a linked pair keeps
+    # syncing if its issue stops meeting it, the sub-issues of a synced issue follow their parent,
+    # and the issues the connector creates are always linked.
+    importFilter:
+      assignees: [alice-dev, bob-dev]
+      labels: [jiku]
     # Tasks (optional, off without this section): a public task of a synced requirement is a
     # sub-issue of the requirement's issue (same repo), and a new sub-issue of a synced issue is a
     # public task of its requirement. Moving a task to another requirement moves the sub-issue,

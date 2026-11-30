@@ -47,6 +47,8 @@ type Plan struct {
 	Export  []*jiku.Requirement
 	Import  []*github.Issue
 	Skipped []string
+	// Filtered is how many open issues with no pair the project's importFilter leaves out.
+	Filtered int
 
 	// Comments to copy: Jiku -> GitHub and GitHub -> Jiku.
 	CommentsToGitHub int
@@ -131,6 +133,14 @@ func Build(ctx context.Context, d Deps, p *mapping.Project) (*Plan, error) {
 				delete(issues, strings.ToLower(issueRef(is)))
 				pl.Skipped = append(pl.Skipped, fmt.Sprintf("%s: creado por el conector para el requisito %d, que no está entre los abiertos y públicos", issueRef(is), id))
 			}
+		}
+	}
+	// What the project's importFilter leaves out is neither linked by title nor imported (an
+	// issue the connector created was already paired by its marker above).
+	for k, is := range issues {
+		if !p.ImportAllowed(is.Assignees, is.Labels) {
+			delete(issues, k)
+			pl.Filtered++
 		}
 	}
 	// 2. Exactly the same title (only surrounding whitespace is ignored), when it is unique on
@@ -246,6 +256,9 @@ func (pl *Plan) Render(w io.Writer) {
 	fmt.Fprintf(w, "\nIssues que crean su requisito: %d\n", len(pl.Import))
 	for _, is := range pl.Import {
 		fmt.Fprintf(w, "  - %s %q\n", issueRef(is), is.Title)
+	}
+	if pl.Filtered > 0 {
+		fmt.Fprintf(w, "\nIssues que quedan afuera por importFilter: %d\n", pl.Filtered)
 	}
 	if len(pl.Skipped) > 0 {
 		fmt.Fprintf(w, "\nSe saltean: %d\n", len(pl.Skipped))

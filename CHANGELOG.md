@@ -29,6 +29,12 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
+A project can choose which GitHub issues come to Jiku, and label what the connector creates on
+GitHub. An installation upgraded from 1.2.0 keeps working exactly as before, with the same mapping
+and state.
+
 ### Added
 
 - **`importFilter` per project: which GitHub issues come to Jiku.** With it, a new issue of the
@@ -42,6 +48,11 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
   creation only. If GitHub refuses the creation with them, the issue is created without them and a
   warning is logged. A label that is also a type label of the project's preset is rejected.
 - `check-config` warns about labels of `importFilter` and `issueLabels` missing from the repos.
+
+### Changed
+
+- Creating a sub-issue whose issue type GitHub refuses now logs "creating the issue with its type
+  failed" (it said "the sub-issue"): requirements and tasks share the same creation path.
 
 ### Notes for existing installations
 

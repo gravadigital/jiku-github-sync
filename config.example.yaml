@@ -117,6 +117,10 @@ projects:
     importFilter:
       assignees: [alice-dev, bob-dev]
       labels: [jiku]
+    # Labels added to every issue and sub-issue the connector creates (optional). Set at creation
+    # only: removing one on GitHub is not undone. They must not be type labels (type.label) of the
+    # preset. The connector's account needs push access to the repo, or GitHub drops them.
+    issueLabels: [from-jiku]
     # Tasks (optional, off without this section): a public task of a synced requirement is a
     # sub-issue of the requirement's issue (same repo), and a new sub-issue of a synced issue is a
     # public task of its requirement. Moving a task to another requirement moves the sub-issue,

@@ -152,13 +152,19 @@ one of `assignees` (GitHub logins) or carrying one of `labels` (case is ignored)
 meets it later — labelled or assigned after it was opened — comes in then. The filter decides only
 what comes in: a linked pair keeps syncing when its issue stops meeting it, the sub-issues of a
 synced issue follow their parent (they become tasks without meeting it), and an issue the
-connector created is always linked. The initial sync and `verify` leave out the same issues,
-and `check-config` warns about labels of `importFilter` that do not exist in the repos.
+connector created is always linked. The initial sync and `verify` leave out the same issues.
+
+**Labels on what the connector creates** (`issueLabels`, optional): added to every issue and
+sub-issue it creates, at creation only (a label removed on GitHub is not put back). The account
+needs push access to the repo, or GitHub drops them silently; if GitHub refuses the creation with
+them, the issue is created without them and a warning is logged. `check-config` warns about labels
+of `importFilter` or `issueLabels` that do not exist in the repos.
 
 ```yaml
 projects:
   - jikuProject: 123
     importFilter: { assignees: [alice-dev], labels: [jiku] }
+    issueLabels: [from-jiku]
 ```
 
 `githubProject` is the Project as its page shows it: `owner/number` (`acme-org/12`), its URL
@@ -204,7 +210,7 @@ jiku-github-sync version
 ```
 
 - **`check-config`**: that every repo is readable (and whether it is public), that the labels
-  of `importFilter` exist in the repos, that every field and option the mapping
+  of `importFilter` and `issueLabels` exist in the repos, that every field and option the mapping
   names exists, which Project options have no mapping, which issue types
   the organization has. Run it when mapping a project and after any change to its board.
 - **`sync-inicial`**: one-time sync of everything **open** that already exists, both ways, with its

@@ -9,10 +9,11 @@ import (
 	"github.com/gravadigital/jiku-github-sync/internal/text"
 )
 
-// Project 7 imports only the issues assigned to alice-dev or labelled "jiku"; project 8 has no
-// filter.
+// Project 7 imports only the issues assigned to alice-dev or labelled "jiku", and labels what it
+// creates; project 8 has neither.
 var filterConfig = strings.Replace(taskConfig, `    tasks: { enabled: true, issueType: Task }`, `    tasks: { enabled: true, issueType: Task }
-    importFilter: { assignees: [alice-dev], labels: [jiku] }`, 1)
+    importFilter: { assignees: [alice-dev], labels: [jiku] }
+    issueLabels: [from-jiku, cliente]`, 1)
 
 func (h *harness) requirementsCreated() int {
 	return len(slices.DeleteFunc(h.jk.takeWrites(), func(s string) bool { return !strings.HasPrefix(s, "create requirement") }))
@@ -77,4 +78,42 @@ func TestImportFilterDoesNotBlockTheConnectorsOwnIssuesOrSubIssues(t *testing.T)
 	if _, err := h.st.TaskLinkByIssue(h.ctx, sub.NodeID); err != nil {
 		t.Fatalf("the sub-issue must become a task: %v", err)
 	}
+}
+
+func TestIssueLabelsOnCreatedIssuesAndSubIssues(t *testing.T) {
+	h := newTaskHarness(t, filterConfig)
+	r, is := h.syncedReq(7, "Etiquetado")
+	if !slices.Equal(is.Labels, []string{"from-jiku", "cliente"}) {
+		t.Fatalf("the issue must carry issueLabels, got %v", is.Labels)
+	}
+	tk := h.jk.newTask(7, r.ID, "Tarea", "x", "public")
+	h.syncTask(tk.ID)
+	if sub := h.subIssueOf(tk.ID); !slices.Equal(sub.Labels, []string{"from-jiku", "cliente"}) {
+		t.Fatalf("the sub-issue must carry issueLabels, got %v", sub.Labels)
+	}
+	h.quiet(r.ID)
+	h.quietTask(tk.ID)
+
+	// Removing a label on GitHub is not undone.
+	h.gh.edit(is.NodeID, func(i *github.Issue) { i.Labels = []string{"cliente"} })
+	h.quiet(r.ID)
+
+	// Project 8 names no labels.
+	_, plain := h.syncedReq(8, "Sin etiquetas")
+	if len(plain.Labels) != 0 {
+		t.Fatalf("no issueLabels, no labels: %v", plain.Labels)
+	}
+}
+
+func TestIssueRefusedWithLabelsIsCreatedWithout(t *testing.T) {
+	h := newTaskHarness(t, filterConfig)
+	h.gh.refuseLabels = true
+	r, is := h.syncedReq(7, "Repo sin permiso")
+	if len(is.Labels) != 0 {
+		t.Fatalf("created without labels, got %v", is.Labels)
+	}
+	tk := h.jk.newTask(7, r.ID, "Tarea", "x", "public")
+	h.syncTask(tk.ID)
+	h.subIssueOf(tk.ID)
+	h.quiet(r.ID)
 }

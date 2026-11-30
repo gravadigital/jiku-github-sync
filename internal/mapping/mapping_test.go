@@ -251,3 +251,28 @@ projects:
 		}
 	}
 }
+
+func TestIssueLabels(t *testing.T) {
+	f, err := Parse([]byte(`
+projects:
+  - { jikuProject: 1, repos: [a/b], defaultRepo: a/b, issueLabels: [from-jiku, cliente] }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ls := f.Project(1).IssueLabels; len(ls) != 2 || ls[0] != "from-jiku" {
+		t.Fatalf("issueLabels %v", ls)
+	}
+	_, err = Parse([]byte(`
+fieldMappings:
+  m:
+    type: { label: { "type/bug": incidencia } }
+projects:
+  - { jikuProject: 1, repos: [a/b], defaultRepo: a/b, fieldMapping: m, issueLabels: [Type/Bug, ""] }
+`))
+	for _, want := range []string{`"Type/Bug" is also a type label of preset "m"`, "projects[0].issueLabels[1] is empty"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected %q in %v", want, err)
+		}
+	}
+}

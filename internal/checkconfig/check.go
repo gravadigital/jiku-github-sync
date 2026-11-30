@@ -76,7 +76,7 @@ func project(ctx context.Context, gh GitHub, p *mapping.Project) []Finding {
 		orgs[mapping.Owner(r)] = true
 	}
 
-	if p.ImportFilter != nil {
+	if p.ImportFilter != nil || len(p.IssueLabels) > 0 {
 		checkLabels(ctx, gh, p, add)
 	}
 
@@ -224,8 +224,8 @@ func valuesOf(m map[string]*string) []string {
 	return out
 }
 
-// checkLabels compares the labels the mapping names (importFilter.labels) with the labels of the
-// project's repos.
+// checkLabels compares the labels the mapping names (importFilter.labels, issueLabels) with the
+// labels of the project's repos.
 func checkLabels(ctx context.Context, gh GitHub, p *mapping.Project, add func(Level, string, ...any)) {
 	has := map[string]map[string]bool{} // repo -> label (lower case)
 	for _, r := range p.Repos {
@@ -250,5 +250,12 @@ func checkLabels(ctx context.Context, gh GitHub, p *mapping.Project, add func(Le
 			}
 		}
 		add(OK, "importFilter: se importan los issues asignados a %v o con algún label de %v", f.Assignees, f.Labels)
+	}
+	for _, l := range p.IssueLabels {
+		for _, r := range p.Repos {
+			if set, ok := has[r]; ok && !set[strings.ToLower(l)] {
+				add(Warn, "issueLabels %q no existe en %s: conviene crearlo en el repo antes de que el conector cree issues ahí", l, r)
+			}
+		}
 	}
 }

@@ -32,11 +32,12 @@ projects:
     repos: [acme/api, acme/web]
     defaultRepo: acme/api
     importFilter: { labels: [jiku, nadie] }
+    issueLabels: [From-Jiku]
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	gh := fakeGH{labels: map[string][]string{"acme/api": {"jiku"}, "acme/web": {"bug"}}}
+	gh := fakeGH{labels: map[string][]string{"acme/api": {"jiku", "from-jiku"}, "acme/web": {"bug"}}}
 	var warns []string
 	for _, f := range Run(context.Background(), gh, cfg, 0) {
 		if f.Level == Warn {
@@ -44,12 +45,12 @@ projects:
 		}
 	}
 	got := strings.Join(warns, "\n")
-	for _, want := range []string{`importFilter.labels "nadie" no existe en ningún repo`} {
+	for _, want := range []string{`importFilter.labels "nadie" no existe en ningún repo`, `issueLabels "From-Jiku" no existe en acme/web`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing warning %q in:\n%s", want, got)
 		}
 	}
-	for _, unwanted := range []string{`"jiku" no existe`} {
+	for _, unwanted := range []string{`"jiku" no existe`, `"From-Jiku" no existe en acme/api`} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("unexpected warning %q in:\n%s", unwanted, got)
 		}

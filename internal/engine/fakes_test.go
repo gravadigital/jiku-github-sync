@@ -45,6 +45,8 @@ type fakeGH struct {
 	automationStatus string
 	writes           []string
 	issueTypes       map[string]bool // nil = every type accepted
+	// refuseLabels makes a creation with labels fail, like a repo that does not take them.
+	refuseLabels bool
 	// statusLog is the issue timeline of Status changes (node -> changes).
 	statusLog map[string][]github.StatusChange
 	// timelineLag hides the last N status changes from LastStatusChange, like GitHub's
@@ -260,6 +262,10 @@ func (f *fakeGH) CreateIssue(_ context.Context, repo string, in github.IssueInpu
 		f.mu.Unlock()
 		return nil, &github.APIError{Status: 422, Message: "invalid type"}
 	}
+	if len(in.Labels) > 0 && f.refuseLabels {
+		f.mu.Unlock()
+		return nil, &github.APIError{Status: 422, Message: "invalid labels"}
+	}
 	f.mu.Unlock()
 	is := f.newIssue(repo, *in.Title, *in.Body, "connector")
 	f.mu.Lock()
@@ -267,6 +273,7 @@ func (f *fakeGH) CreateIssue(_ context.Context, repo string, in github.IssueInpu
 	if in.Type != nil {
 		f.issues[is.NodeID].IssueType = *in.Type
 	}
+	f.issues[is.NodeID].Labels = append([]string(nil), in.Labels...)
 	f.write("create issue %s#%d", repo, is.Number)
 	return cp(f.issues[is.NodeID]), nil
 }

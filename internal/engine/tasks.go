@@ -397,19 +397,14 @@ func (e *Engine) ExportTask(ctx context.Context, p *mapping.Project, t *jiku.Tas
 	if err != nil {
 		return nil, err
 	}
-	in := github.IssueInput{Title: strp(t.Title), Body: strp(text.SubIssueBody(body, t.ID))}
+	in := github.IssueInput{Title: strp(t.Title), Body: strp(text.SubIssueBody(body, t.ID)), Labels: p.IssueLabels}
 	if p.Tasks != nil && p.Tasks.IssueType != "" {
 		in.Type = strp(p.Tasks.IssueType)
 	}
 	if err := e.st.SetPendingTask(ctx, t.ID, state.Pending{At: e.now().UTC(), Title: t.Title}); err != nil {
 		return nil, err
 	}
-	is, err := e.gh(p).CreateIssue(ctx, rl.Repo, in)
-	if err != nil && in.Type != nil {
-		log.Warn("creating the sub-issue with its type failed; retrying without type", "type", *in.Type, "error", err)
-		in.Type = nil
-		is, err = e.gh(p).CreateIssue(ctx, rl.Repo, in)
-	}
+	is, err := e.createIssue(ctx, p, log, rl.Repo, in)
 	if err != nil {
 		return nil, fmt.Errorf("creating the sub-issue of task %d: %w", t.ID, err)
 	}

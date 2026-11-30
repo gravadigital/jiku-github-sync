@@ -130,13 +130,29 @@ func TestIssueTypePayload(t *testing.T) {
 	}
 }
 
-func TestAssigneesAreRead(t *testing.T) {
-	c := newTest(t, func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"number":1,"assignees":[{"login":"alice-dev"},{"login":"bob-dev"}]}`)
+func TestCreateIssueLabelsAndAssignees(t *testing.T) {
+	var got map[string]any
+	c := newTest(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &got)
+		fmt.Fprint(w, `{"number":1,"labels":[{"name":"from-jiku"}],"assignees":[{"login":"alice-dev"},{"login":"bob-dev"}]}`)
 	})
-	is, err := c.GetIssue(context.Background(), "o/r", 1)
-	if err != nil || len(is.Assignees) != 2 || is.Assignees[1] != "bob-dev" {
-		t.Fatalf("assignees %+v err %v", is, err)
+	is, err := c.CreateIssue(context.Background(), "o/r", IssueInput{Title: new(string), Labels: []string{"from-jiku"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ls, ok := got["labels"].([]any); !ok || len(ls) != 1 || ls[0] != "from-jiku" {
+		t.Fatalf("the labels go in the creation, got %v", got)
+	}
+	if len(is.Assignees) != 2 || is.Assignees[1] != "bob-dev" || is.Labels[0] != "from-jiku" {
+		t.Fatalf("assignees and labels are read: %+v", is)
+	}
+	got = nil
+	if _, err := c.CreateIssue(context.Background(), "o/r", IssueInput{Title: new(string)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got["labels"]; ok {
+		t.Fatalf("no labels: the key is not sent, got %v", got)
 	}
 }
 

@@ -95,6 +95,9 @@ type Project struct {
 	// ImportFilter limits which new issues of the repos become requirements. Without it (the
 	// default) every new issue does.
 	ImportFilter *ImportFilter `yaml:"importFilter"`
+	// IssueLabels are added to every issue and sub-issue the connector creates (optional). They
+	// are set at creation only: removing one later on GitHub is not undone.
+	IssueLabels []string `yaml:"issueLabels"`
 
 	// Fields is the resolved preset (nil when none). Filled by Load.
 	Fields *FieldMapping `yaml:"-"`
@@ -361,6 +364,7 @@ func (f *File) validate() error {
 			errs = append(errs, blankNames(at+".importFilter.assignees", f.Assignees)...)
 			errs = append(errs, blankNames(at+".importFilter.labels", f.Labels)...)
 		}
+		errs = append(errs, blankNames(at+".issueLabels", p.IssueLabels)...)
 		if p.GithubProjectRef != "" {
 			ref, err := ParseProjectRef(p.GithubProjectRef)
 			switch {
@@ -381,6 +385,15 @@ func (f *File) validate() error {
 				errs = append(errs, fmt.Errorf("%s.fieldMapping: preset %q does not exist", at, p.FieldMapping))
 			}
 			p.Fields = fm
+			if fm != nil && fm.Type != nil {
+				for _, l := range p.IssueLabels {
+					for tl := range fm.Type.Label {
+						if strings.EqualFold(l, tl) {
+							errs = append(errs, fmt.Errorf("%s.issueLabels: %q is also a type label of preset %q: every created issue would read as type %q", at, l, p.FieldMapping, fm.Type.Label[tl]))
+						}
+					}
+				}
+			}
 		}
 	}
 	return errors.Join(errs...)

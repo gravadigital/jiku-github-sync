@@ -38,12 +38,17 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
   syncing, the sub-issues of a synced issue still become tasks, and the connector's own issues are
   always linked. The initial sync's plan leaves the same issues out (and counts them), and `verify`
   does not report them as unpaired.
-- `check-config` warns about labels of `importFilter` missing from the repos.
+- **`issueLabels` per project: labels on every issue and sub-issue the connector creates.** Set at
+  creation only. If GitHub refuses the creation with them, the issue is created without them and a
+  warning is logged. A label that is also a type label of the project's preset is rejected.
+- `check-config` warns about labels of `importFilter` and `issueLabels` missing from the repos.
 
 ### Notes for existing installations
 
-- `importFilter` is optional: a mapping without it works exactly as before, and the state kept in
+- Both keys are optional: a mapping without them works exactly as before, and the state kept in
   Jiku's KV does not change.
+- `issueLabels` needs the connector's account to have push access to the repos (a GitHub App:
+  Issues read/write, as before); without it GitHub drops the labels silently.
 
 ## [1.2.0] - 2026-11-25
 

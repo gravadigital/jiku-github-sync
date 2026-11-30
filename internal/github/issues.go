@@ -287,6 +287,9 @@ type IssueInput struct {
 	StateReason *string `json:"state_reason,omitempty"`
 	// Type is the issue type name; a pointer to "" removes it.
 	Type *string `json:"-"`
+	// Labels are the label names of a new issue (only sent when not empty). GitHub drops them
+	// silently when the account has no push access to the repository.
+	Labels []string `json:"-"`
 }
 
 func (in IssueInput) payload() map[string]any {
@@ -302,6 +305,9 @@ func (in IssueInput) payload() map[string]any {
 	}
 	if in.StateReason != nil {
 		m["state_reason"] = *in.StateReason
+	}
+	if len(in.Labels) > 0 {
+		m["labels"] = in.Labels
 	}
 	if in.Type != nil {
 		if *in.Type == "" {

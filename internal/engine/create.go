@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -165,20 +166,14 @@ func (e *Engine) ExportRequirement(ctx context.Context, p *mapping.Project, req 
 	if err != nil {
 		return nil, err
 	}
-	in := github.IssueInput{Title: strp(req.Title), Body: strp(text.IssueBody(body, req.ID))}
+	in := github.IssueInput{Title: strp(req.Title), Body: strp(text.IssueBody(body, req.ID)), Labels: p.IssueLabels}
 	if name, set := p.IssueTypeForJiku(req.TypeOrEmpty()); set && name != "" {
 		in.Type = &name
 	}
 	if err := e.st.SetPendingRequirement(ctx, req.ID, state.Pending{At: e.now().UTC(), Title: req.Title}); err != nil {
 		return nil, err
 	}
-	is, err := e.gh(p).CreateIssue(ctx, p.DefaultRepo, in)
-	if err != nil && in.Type != nil {
-		// The org may not have that issue type: create it without, and log why.
-		log.Warn("creating the issue with its type failed; retrying without type", "type", *in.Type, "error", err)
-		in.Type = nil
-		is, err = e.gh(p).CreateIssue(ctx, p.DefaultRepo, in)
-	}
+	is, err := e.createIssue(ctx, p, log, p.DefaultRepo, in)
 	if err != nil {
 		return nil, fmt.Errorf("creating the issue of requirement %d: %w", req.ID, err)
 	}
@@ -224,4 +219,22 @@ func (e *Engine) findCreatedIssue(ctx context.Context, p *mapping.Project, repo 
 		}
 	}
 	return nil, nil
+}
+
+// createIssue creates an issue (or a sub-issue, before it is put under its parent). When GitHub
+// refuses it, it retries without what the repo or the org may not accept, logging why: first
+// without the issue type (the org may not have it), then without the labels.
+func (e *Engine) createIssue(ctx context.Context, p *mapping.Project, log *slog.Logger, repo string, in github.IssueInput) (*github.Issue, error) {
+	is, err := e.gh(p).CreateIssue(ctx, repo, in)
+	if err != nil && in.Type != nil {
+		log.Warn("creating the issue with its type failed; retrying without type", "type", *in.Type, "error", err)
+		in.Type = nil
+		is, err = e.gh(p).CreateIssue(ctx, repo, in)
+	}
+	if err != nil && len(in.Labels) > 0 {
+		log.Warn("creating the issue with its labels failed; retrying without labels", "labels", in.Labels, "error", err)
+		in.Labels = nil
+		is, err = e.gh(p).CreateIssue(ctx, repo, in)
+	}
+	return is, err
 }

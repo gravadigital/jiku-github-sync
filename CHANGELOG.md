@@ -29,6 +29,15 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Moving a project to another GitHub Project no longer wipes priorities in Jiku.** The new
+  Project's cards came with an empty Priority, which was read as someone clearing it on GitHub, and
+  every requirement and task went to `sin_prioridad`. A pair whose card is a different item than
+  in its last sync (another Project, or a card removed and added again) now takes its Project
+  fields from Jiku. Changing `githubProject` moves every linked issue to the new Project with Jiku's
+  state and priority.
+
 ## [1.3.0] - 2026-11-30
 
 A project can choose which GitHub issues come to Jiku, and label what the connector creates on

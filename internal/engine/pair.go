@@ -190,6 +190,16 @@ func (e *Engine) fetchIssue(ctx context.Context, p *mapping.Project, l *state.Li
 	return is, nil
 }
 
+// adoptItem takes the Project fields of an item as the snapshot's GitHub side.
+func adoptItem(last *state.Snapshot, p *mapping.Project, m model, item *github.Item) {
+	if m.status != nil {
+		last.GHStatus = item.Values[m.status.Field].Option
+	}
+	if p.Fields != nil && p.Fields.Priority != nil {
+		last.GHPriority = item.Values[p.Fields.Priority.Field].Option
+	}
+}
+
 // ensureItem returns the issue's item in the mapped Project, adding it when it is not there.
 func (e *Engine) ensureItem(ctx context.Context, p *mapping.Project, m model, l *state.Link, is *github.Issue, log *slog.Logger) (*github.Item, error) {
 	// A task's sub-issue goes to the Project only when its states are mapped (taskStatus).
@@ -393,12 +403,21 @@ func (e *Engine) noteSubIssue(ctx context.Context, p *mapping.Project, l *state.
 // syncFields syncs title, description, type, priority and state of a pair, then its comments,
 // and stores the pair.
 func (e *Engine) syncFields(ctx context.Context, p *mapping.Project, m model, l *state.Link, js *jikuSide, is *github.Issue, opts SyncOptions, log *slog.Logger) error {
+	prevItem := l.ItemID
 	item, err := e.ensureItem(ctx, p, m, l, is, log)
 	if err != nil {
 		return err
 	}
-	v := e.view(ctx, p, m, is, item, l.Last, log)
 	last := l.Last
+	if prevItem != "" && item != nil && item.ID != prevItem {
+		// Another item than the last sync's: the mapping now names another Project, or the card
+		// was removed and added again. Its values say nothing about a change made on GitHub (an
+		// empty Priority is not someone clearing it), so they are taken as the snapshot and
+		// Jiku's state and priority are written to it.
+		adoptItem(&last, p, m, item)
+		log.Info("the issue has a new Project item: its fields are set from Jiku", "item", item.ID, "previousItem", prevItem)
+	}
+	v := e.view(ctx, p, m, is, item, last, log)
 	next := last
 	issueUpd := github.IssueInput{}
 	issueChanged := false

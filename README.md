@@ -171,6 +171,12 @@ projects:
 (`https://github.com/orgs/acme-org/projects/12`), or its node id (`PVT_…`). The connector looks the
 node id up with the project's credentials on start and on every reload of the mapping.
 
+**Moving to another Project** is changing `githubProject` (and, if its columns are named
+differently, the preset). On the next reconciliation every linked issue is added to the new
+Project and its card gets Jiku's state and priority. The old Project is left as it is, and issues
+with no pair in Jiku are not moved. Labels on the existing issues are not changed (`issueLabels`
+applies to new ones only).
+
 ## Running as a service
 
 The connector is meant to run as a long-lived container; nothing needs a command:

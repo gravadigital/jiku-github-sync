@@ -397,7 +397,8 @@ func (f *fakeGH) AddItem(_ context.Context, _ string, node string) (string, erro
 	if it := f.items[node]; it != nil {
 		return it.ID, nil
 	}
-	it := &github.Item{ID: "ITEM_" + node, ContentNodeID: node, Values: map[string]github.FieldValue{}}
+	f.nextID++ // like GitHub, an item added again is a new item
+	it := &github.Item{ID: fmt.Sprintf("ITEM_%s_%d", node, f.nextID), ContentNodeID: node, Values: map[string]github.FieldValue{}}
 	if f.automationStatus != "" {
 		at := f.clk.tick()
 		it.Values["Status"] = github.FieldValue{Option: f.automationStatus, UpdatedAt: at, Creator: AutomationLogin}
@@ -406,6 +407,13 @@ func (f *fakeGH) AddItem(_ context.Context, _ string, node string) (string, erro
 	f.items[node] = it
 	f.write("add item")
 	return it.ID, nil
+}
+
+// moveToNewProject simulates the mapping naming another Project: no issue has an item there yet.
+func (f *fakeGH) moveToNewProject() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.items = map[string]*github.Item{}
 }
 
 func (f *fakeGH) optionName(fieldID, optID string) (string, string) {

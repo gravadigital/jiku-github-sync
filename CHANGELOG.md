@@ -29,6 +29,14 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A requirement or task whose issue is recreated elsewhere keeps its comments in Jiku.** When a
+  pair was created again (for example in another repo), the Jiku comments that had come from the old
+  issue were taken for comments of the new one, found missing there, and overwritten with
+  "_(comentario eliminado en GitHub)_". A mirror is now only linked again to a comment of the issue
+  its attribution points to.
+
 ## [1.3.1] - 2026-11-30
 
 Moving a mapped project to another GitHub Project is safe: the new Project's cards take Jiku's state

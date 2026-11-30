@@ -71,3 +71,43 @@ func TestTaskLinksHaveTheirOwnKeys(t *testing.T) {
 		t.Fatal("a task link needs its task id")
 	}
 }
+
+func TestForgetRemovesOnlyThePair(t *testing.T) {
+	ctx := context.Background()
+	st := New(NewMem())
+	req := &Link{ReqID: 1, JikuProject: 9, IssueNodeID: "I_1", Repo: "acme-org/example-repo", Number: 1}
+	other := &Link{ReqID: 2, JikuProject: 9, IssueNodeID: "I_2", Repo: "acme-org/example-repo", Number: 2}
+	task := &Link{TaskID: 5, ReqID: 1, JikuProject: 9, IssueNodeID: "I_5", Repo: "acme-org/example-repo", Number: 5}
+	for _, l := range []*Link{req, other, task} {
+		if err := st.Save(ctx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.UpdateProject(ctx, 9, func(p *ProjectState) { p.InitialSyncAt = p.StartedAt.Add(1) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []*Link{req, task} {
+		if err := st.Forget(ctx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.Link(ctx, 1); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the requirement's link must be gone: %v", err)
+	}
+	if _, err := st.LinkByIssue(ctx, "I_1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the issue index must be gone: %v", err)
+	}
+	if _, err := st.TaskLinkByIssue(ctx, "I_5"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the task's link must be gone: %v", err)
+	}
+	if l, err := st.LinkByIssue(ctx, "I_2"); err != nil || l.ReqID != 2 {
+		t.Fatalf("the other pair stays: %v %v", l, err)
+	}
+	ps, _ := st.Project(ctx, 9)
+	if len(ps.Links) != 1 || ps.Links[0] != 2 || len(ps.TaskLinks) != 0 || ps.InitialSyncAt.IsZero() {
+		t.Fatalf("only the forgotten ids leave the index: %+v", ps)
+	}
+	if err := st.Forget(ctx, req); err != nil {
+		t.Fatalf("forgetting twice is harmless: %v", err)
+	}
+}

@@ -452,6 +452,39 @@ func (s *Store) SaveTaskLink(ctx context.Context, l *Link) error {
 	})
 }
 
+// Forget removes a pair of either kind: its link, its issue index and its entry in the project's
+// index. The requirement (or task) is then one with no pair, and the issue one the connector does
+// not know. Nothing else is touched.
+func (s *Store) Forget(ctx context.Context, l *Link) error {
+	key, idx := linkKey(l.ReqID), issueKey(l.IssueNodeID)
+	if l.IsTask() {
+		key, idx = taskLinkKey(l.TaskID), taskIssueKey(l.IssueNodeID)
+	}
+	if err := s.kv.Delete(ctx, idx); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if err := s.kv.Delete(ctx, key); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return s.UpdateProject(ctx, l.JikuProject, func(p *ProjectState) {
+		if l.IsTask() {
+			p.TaskLinks = without(p.TaskLinks, l.TaskID)
+		} else {
+			p.Links = without(p.Links, l.ReqID)
+		}
+	})
+}
+
+func without(ids []int64, id int64) []int64 {
+	out := ids[:0:0]
+	for _, x := range ids {
+		if x != id {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // Save stores a link of either kind.
 func (s *Store) Save(ctx context.Context, l *Link) error {
 	if l.IsTask() {

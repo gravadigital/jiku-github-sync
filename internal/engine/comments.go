@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/gravadigital/jiku-github-sync/internal/github"
@@ -68,8 +69,15 @@ func (e *Engine) syncComments(ctx context.Context, p *mapping.Project, l *state.
 		}
 		if gid, ok := text.GitHubCommentID(j.Body); ok {
 			if _, linked := byG[gid]; !linked {
+				gc := gByID[gid]
+				if gc == nil && !mirrorsIssue(j.Body, is.HTMLURL) {
+					// A mirror of another issue's comment: the requirement had an issue before
+					// this one (it was moved to another repo and recreated). It is history, not
+					// a comment deleted here.
+					continue
+				}
 				h := ""
-				if gc := gByID[gid]; gc != nil {
+				if gc != nil {
 					h = text.Hash(gc.Body)
 				}
 				add(state.CommentLink{JikuID: j.ID, GHID: gid, Origin: "github", SourceHash: h})
@@ -209,6 +217,13 @@ func (e *Engine) syncComments(ctx context.Context, p *mapping.Project, l *state.
 		log.Info("comment deleted on github: jiku mirror marked", "githubComment", cl.GHID)
 	}
 	return nil
+}
+
+// mirrorsIssue reports whether a Jiku mirror's attribution links to a comment of the issue at
+// issueURL.
+func mirrorsIssue(body, issueURL string) bool {
+	_, url := attribution(body, "")
+	return issueURL != "" && strings.HasPrefix(url, issueURL+"#")
 }
 
 // attribution recovers the login and link from a mirror's first line.

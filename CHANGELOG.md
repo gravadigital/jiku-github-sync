@@ -29,6 +29,11 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-01
+
+A sub-issue seen before its new parent becomes the parent's task, whatever the order. An installation
+upgraded from 1.3.3 keeps working exactly as before, with the same mapping and state.
+
 ### Fixed
 
 - **A sub-issue seen before its new parent becomes the parent's task.** When a parent issue and its

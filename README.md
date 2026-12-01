@@ -300,7 +300,9 @@ docker compose -f docker-compose.local.yml exec jiku-github-sync jiku-github-syn
 - Project fields other than the mapped single-selects (Size, Iteration, dates, …) are not synced.
 - **Sub-issues must be created as sub-issues.** GitHub's "Create sub-issue" creates the issue under
   its parent at once. An issue created on its own and attached as a sub-issue later is imported as a
-  requirement if a poll sees it before it is attached (and then stays one).
+  requirement if a poll sees it before it is attached (and then stays one). A sub-issue whose parent is new
+  too becomes its task whatever the order they are seen in: the parent is imported first. A
+  sub-issue whose parent does not meet the `importFilter` is a requirement of its own.
 - **Sub-issues moved while closed** are noticed by the periodic reconciliation, not by the poller
   (which sweeps open issues only).
 - Tasks without a requirement, a task's responsible people, area and dates, and nested sub-issues

@@ -29,6 +29,16 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A sub-issue seen before its new parent becomes the parent's task.** When a parent issue and its
+  sub-issues were all new, a poll took them by last update: a parent edited after its sub-issues
+  came last, and the sub-issues had already been imported as requirements of their own (which
+  cannot be turned into tasks later). Now a sub-issue whose parent has no pair but would be
+  imported (open, newer than the connector, meeting the `importFilter`) imports the parent first
+  and becomes its task. A sub-issue whose parent does not meet the `importFilter` is still a
+  requirement of its own.
+
 ## [1.3.3] - 2026-12-01
 
 Issues transferred to another repo keep syncing, with their tasks and comments. An installation

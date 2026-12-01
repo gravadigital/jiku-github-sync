@@ -10,6 +10,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -288,6 +289,14 @@ func (e *Engine) handleSubIssue(ctx context.Context, p *mapping.Project, is *git
 	if err != nil {
 		return true, err
 	}
+	if parent == nil {
+		// Its parent may be new too and simply not seen yet (a poll goes by updated_at, so a
+		// parent edited after its sub-issues comes later): when it qualifies, it is imported
+		// first, and this one becomes its task, whatever the order.
+		if parent, err = e.importParentFirst(ctx, p, is); err != nil {
+			return true, err
+		}
+	}
 	switch {
 	case parent == nil || parent.JikuProject != p.JikuProject:
 		return false, nil
@@ -305,6 +314,35 @@ func (e *Engine) handleSubIssue(ctx context.Context, p *mapping.Project, is *git
 	}
 	_, err = e.ImportSubIssue(ctx, p, is, parent, SyncOptions{})
 	return true, err
+}
+
+// importParentFirst imports the parent of a sub-issue when the parent has no pair yet but would
+// be imported on its own: an open issue of the project's repos, created after the connector
+// started watching it, that meets the importFilter. It returns the parent's pair, nil when the
+// parent does not qualify (the sub-issue then goes on as any issue: a requirement).
+func (e *Engine) importParentFirst(ctx context.Context, p *mapping.Project, is *github.Issue) (*state.Link, error) {
+	parent, err := e.gh(p).GetIssue(ctx, is.ParentRepo, is.ParentNumber)
+	if errors.Is(err, github.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if parent.IsPR || !parent.Open() || !p.HasRepo(parent.Repo) || !p.ImportAllowed(parent.Assignees, parent.Labels) {
+		return nil, nil
+	}
+	started, err := e.EnsureStarted(ctx, p.JikuProject)
+	if err != nil {
+		return nil, err
+	}
+	if parent.CreatedAt.Before(started) {
+		return nil, nil // pre-existing: the initial sync's job
+	}
+	e.log.Info("importing the parent before its sub-issue", "issue", fmt.Sprintf("%s#%d", is.Repo, is.Number), "parent", fmt.Sprintf("%s#%d", parent.Repo, parent.Number))
+	if err := e.handleIssue(ctx, parent); err != nil {
+		return nil, err
+	}
+	return e.linkOfNode(ctx, parent.NodeID)
 }
 
 // SyncOptions tunes a sync.

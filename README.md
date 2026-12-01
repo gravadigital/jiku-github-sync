@@ -171,6 +171,11 @@ projects:
 (`https://github.com/orgs/acme-org/projects/12`), or its node id (`PVT_…`). The connector looks the
 node id up with the project's credentials on start and on every reload of the mapping.
 
+**Moving issues to another repo** is GitHub's issue transfer. It creates a new issue (new node id,
+number and comment ids); the connector follows each pair to it on its next sync, with its tasks and
+comments. Add the new repo to `repos` (and make it `defaultRepo` if new requirements go there) so
+its comments and new issues are seen at once rather than at the next reconciliation.
+
 **Moving to another Project** is changing `githubProject` (and, if its columns are named
 differently, the preset). On the next reconciliation every linked issue is added to the new
 Project and its card gets Jiku's state and priority. The old Project is left as it is, and issues

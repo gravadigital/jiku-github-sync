@@ -166,7 +166,10 @@ func (e *Engine) view(ctx context.Context, p *mapping.Project, m model, is *gith
 	return v
 }
 
-// fetchIssue reads the pair's issue, following a transfer (the node id survives it).
+// fetchIssue reads the pair's issue, following a transfer: GitHub answers the old repo#number
+// with a redirect to the issue's new place. A transfer creates a new issue (new node id, new
+// comment ids; the Project item stays): the pair is then stored under the new node id at once,
+// and its comments are matched again by syncComments.
 func (e *Engine) fetchIssue(ctx context.Context, p *mapping.Project, l *state.Link) (*github.Issue, error) {
 	is, err := e.gh(p).GetIssue(ctx, l.Repo, l.Number)
 	if errors.Is(err, github.ErrNotFound) {
@@ -186,6 +189,14 @@ func (e *Engine) fetchIssue(ctx context.Context, p *mapping.Project, l *state.Li
 	}
 	if is.Repo == "" {
 		is.Repo = l.Repo
+	}
+	if is.NodeID != "" && is.NodeID != l.IssueNodeID {
+		old := l.IssueNodeID
+		l.IssueNodeID = is.NodeID
+		if err := e.st.Rekey(ctx, l, old); err != nil {
+			return nil, err
+		}
+		e.logPair(l).Info("issue replaced on github (transferred): the pair follows the new issue", "previousNode", old)
 	}
 	return is, nil
 }

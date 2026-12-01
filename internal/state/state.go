@@ -452,6 +452,22 @@ func (s *Store) SaveTaskLink(ctx context.Context, l *Link) error {
 	})
 }
 
+// Rekey stores a pair whose issue was replaced on GitHub (a transfer creates a new issue, with a
+// new node id): it is saved under its new node id and the index of the old one is removed.
+func (s *Store) Rekey(ctx context.Context, l *Link, oldNodeID string) error {
+	if err := s.Save(ctx, l); err != nil {
+		return err
+	}
+	idx := issueKey(oldNodeID)
+	if l.IsTask() {
+		idx = taskIssueKey(oldNodeID)
+	}
+	if err := s.kv.Delete(ctx, idx); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
 // Forget removes a pair of either kind: its link, its issue index and its entry in the project's
 // index. The requirement (or task) is then one with no pair, and the issue one the connector does
 // not know. Nothing else is touched.

@@ -35,6 +35,9 @@ func (e *Engine) ImportIssue(ctx context.Context, p *mapping.Project, is *github
 	// An issue the connector created from a requirement: link it, never import it.
 	if reqID, ok := text.RequirementID(is.Body); ok {
 		if l, err := e.st.Link(ctx, reqID); err == nil {
+			if l.IssueNodeID != is.NodeID {
+				return l, e.SyncLink(ctx, l, opts) // the issue was transferred: follow it
+			}
 			return l, nil
 		}
 		log.Info("recovering the link of an issue created by the connector", "requirement", reqID)

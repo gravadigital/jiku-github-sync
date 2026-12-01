@@ -110,7 +110,37 @@ func (e *Engine) parentOf(ctx context.Context, p *mapping.Project, is *github.Is
 		return "", nil, err
 	}
 	l, err := e.linkOfNode(ctx, parent.NodeID)
+	if err != nil || l != nil {
+		return parent.NodeID, l, err
+	}
+	l, err = e.transferredReq(ctx, p, parent)
 	return parent.NodeID, l, err
+}
+
+// transferredReq finds the requirement pair of an issue the connector knows under another node id:
+// a transfer replaced it and the pair has not been synced since. The connector's marker names the
+// requirement; the pair is taken only when its own repo#number now leads to this issue (and is
+// then stored under the new node id).
+func (e *Engine) transferredReq(ctx context.Context, p *mapping.Project, is *github.Issue) (*state.Link, error) {
+	reqID, ok := text.RequirementID(is.Body)
+	if !ok {
+		return nil, nil
+	}
+	l, err := e.st.Link(ctx, reqID)
+	if errors.Is(err, state.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil || l.IssueNodeID == is.NodeID {
+		return nil, err
+	}
+	now, err := e.fetchIssue(ctx, p, l)
+	if errors.Is(err, github.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil || now.NodeID != is.NodeID {
+		return nil, err
+	}
+	return l, nil
 }
 
 // syncedReq returns l when it is a synced requirement pair of the project, nil otherwise.
@@ -358,7 +388,9 @@ func (e *Engine) syncParent(ctx context.Context, p *mapping.Project, l *state.Li
 		l.ReqID, l.ParentNode = gReq.ReqID, gReq.IssueNodeID
 	default:
 		if same {
-			l.ReqID, l.ParentNode = jReq.ReqID, jReq.IssueNodeID
+			// The parent GitHub shows is the requirement's issue: keep its node as it is now (a
+			// transfer may have replaced it since jReq was read).
+			l.ReqID, l.ParentNode = jReq.ReqID, gParentNode
 		}
 	}
 	return false, nil
@@ -458,6 +490,9 @@ func (e *Engine) ImportSubIssue(ctx context.Context, p *mapping.Project, is *git
 	// A sub-issue the connector created from a task: link it, never import it.
 	if taskID, ok := text.TaskID(is.Body); ok {
 		if l, err := e.st.TaskLink(ctx, taskID); err == nil {
+			if l.IssueNodeID != is.NodeID {
+				return l, e.SyncLink(ctx, l, opts) // the sub-issue was transferred: follow it
+			}
 			return l, nil
 		}
 		log.Info("recovering the link of a sub-issue created by the connector", "task", taskID)

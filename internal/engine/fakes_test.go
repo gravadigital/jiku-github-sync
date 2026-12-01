@@ -57,6 +57,8 @@ type fakeGH struct {
 	assets map[string]fakeFile
 	// parentLog is the timeline of parent changes (sub-issue node -> changes).
 	parentLog map[string][]github.ParentChange
+	// moved redirects an old "repo#number" to the node of the issue a transfer made of it.
+	moved map[string]string
 }
 
 type fakeFile struct {
@@ -67,7 +69,7 @@ type fakeFile struct {
 func newFakeGH(clk *clock) *fakeGH {
 	return &fakeGH{clk: clk, issues: map[string]*github.Issue{}, comms: map[string][]*github.Comment{},
 		items: map[string]*github.Item{}, nextNum: map[string]int{}, nextID: 1000, statusLog: map[string][]github.StatusChange{},
-		assets: map[string]fakeFile{}, parentLog: map[string][]github.ParentChange{}}
+		assets: map[string]fakeFile{}, parentLog: map[string][]github.ParentChange{}, moved: map[string]string{}}
 }
 
 func (f *fakeGH) write(s string, a ...any) { f.writes = append(f.writes, fmt.Sprintf(s, a...)) }
@@ -231,6 +233,10 @@ func (f *fakeGH) GetIssue(_ context.Context, repo string, n int) (*github.Issue,
 	defer f.mu.Unlock()
 	if is := f.byNum(repo, n); is != nil {
 		return cp(is), nil
+	}
+	// Like GitHub: the old path of a transferred issue redirects to the new one.
+	if node, ok := f.moved[strings.ToLower(fmt.Sprintf("%s#%d", repo, n))]; ok && f.issues[node] != nil {
+		return cp(f.issues[node]), nil
 	}
 	return nil, &github.APIError{Status: 404, Message: "not found"}
 }
@@ -407,6 +413,51 @@ func (f *fakeGH) AddItem(_ context.Context, _ string, node string) (string, erro
 	f.items[node] = it
 	f.write("add item")
 	return it.ID, nil
+}
+
+// transfer simulates GitHub's issue transfer as it behaves today: a new issue in the other repo,
+// with a new node id, number and id; its comments are copies with new ids (same author, text and
+// dates); its sub-issues hang from the new issue; its Project item stays (same id and values);
+// the old node no longer exists and the old repo#number redirects to the new issue.
+func (f *fakeGH) transfer(node, toRepo string) *github.Issue {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	old := f.issues[node]
+	f.nextNum[toRepo]++
+	f.nextID++
+	is := *old
+	is.ID, is.Repo, is.Number = f.nextID, toRepo, f.nextNum[toRepo]
+	is.NodeID = fmt.Sprintf("I_%s_%d", strings.ReplaceAll(toRepo, "/", "_"), is.Number)
+	is.HTMLURL = fmt.Sprintf("https://github.com/%s/issues/%d", toRepo, is.Number)
+	is.UpdatedAt = f.clk.tick()
+	for _, c := range f.comms[node] {
+		f.nextID++
+		cc := *c
+		cc.ID, cc.IssueNum = f.nextID, is.Number
+		cc.HTMLURL = fmt.Sprintf("%s#issuecomment-%d", is.HTMLURL, cc.ID)
+		f.comms[is.NodeID] = append(f.comms[is.NodeID], &cc)
+	}
+	for _, sub := range f.issues {
+		if sub.ParentNumber == old.Number && strings.EqualFold(sub.ParentRepo, old.Repo) {
+			sub.ParentRepo, sub.ParentNumber = is.Repo, is.Number
+		}
+	}
+	if it := f.items[node]; it != nil {
+		it.ContentNodeID = is.NodeID
+		f.items[is.NodeID] = it
+	}
+	f.statusLog[is.NodeID], f.parentLog[is.NodeID] = f.statusLog[node], f.parentLog[node]
+	for k, v := range f.moved { // a second transfer: the oldest path follows too
+		if v == node {
+			f.moved[k] = is.NodeID
+		}
+	}
+	f.moved[strings.ToLower(fmt.Sprintf("%s#%d", old.Repo, old.Number))] = is.NodeID
+	delete(f.issues, node)
+	delete(f.comms, node)
+	delete(f.items, node)
+	f.issues[is.NodeID] = &is
+	return cp(&is)
 }
 
 // moveToNewProject simulates the mapping naming another Project: no issue has an item there yet.

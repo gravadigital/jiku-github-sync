@@ -30,6 +30,9 @@ func (e *Engine) syncComments(ctx context.Context, p *mapping.Project, l *state.
 	if err != nil {
 		return err
 	}
+	if n := followCopies(l, jcs, gcs); n > 0 {
+		log.Info("comments matched with their copies on the transferred issue", "comments", n)
+	}
 	byJ := map[int64]int{}
 	byG := map[int64]int{}
 	for i, c := range l.Comments {
@@ -217,6 +220,54 @@ func (e *Engine) syncComments(ctx context.Context, p *mapping.Project, l *state.
 		log.Info("comment deleted on github: jiku mirror marked", "githubComment", cl.GHID)
 	}
 	return nil
+}
+
+// followCopies points the pair's comment links at the copies GitHub made of their comments when
+// the issue was transferred (a transfer creates a new issue whose comments are copies with new
+// ids: same author, text and date). A link whose GitHub comment is gone takes an unlinked comment
+// that is its copy: the mirror of the same Jiku comment (by the connector's marker), or a comment
+// by the same author with the same text as at the last sync. It returns how many it moved; a
+// comment really deleted has no copy, and is left for the deletion check.
+func followCopies(l *state.Link, jcs []*jiku.Comment, gcs []*github.Comment) int {
+	alive, linked := map[int64]bool{}, map[int64]bool{}
+	for _, g := range gcs {
+		alive[g.ID] = true
+	}
+	for _, c := range l.Comments {
+		linked[c.GHID] = true
+	}
+	jBody := map[int64]string{}
+	for _, j := range jcs {
+		jBody[j.ID] = j.Body
+	}
+	moved := 0
+	for i := range l.Comments {
+		cl := &l.Comments[i]
+		if alive[cl.GHID] || cl.Deleted {
+			continue
+		}
+		for _, g := range gcs {
+			if linked[g.ID] {
+				continue
+			}
+			var copyOf bool
+			switch cl.Origin {
+			case "jiku":
+				jid, ok := text.JikuCommentID(g.Body)
+				copyOf = ok && jid == cl.JikuID
+			case "github":
+				login, _ := attribution(jBody[cl.JikuID], "")
+				copyOf = !text.HasMarker(g.Body) && login != "" && strings.EqualFold(login, g.Author) && text.Hash(g.Body) == cl.SourceHash
+			}
+			if copyOf {
+				linked[g.ID] = true
+				cl.GHID = g.ID
+				moved++
+				break
+			}
+		}
+	}
+	return moved
 }
 
 // mirrorsIssue reports whether a Jiku mirror's attribution links to a comment of the issue at

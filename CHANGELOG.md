@@ -29,6 +29,17 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Issues transferred to another repo keep syncing, with their tasks and comments.** GitHub's
+  transfer now creates a new issue: new node id, new number and new comment ids (the Project card
+  stays). The connector followed the old repo#number to the new issue, but kept the old node id: a
+  task synced before its requirement found its sub-issue under an unknown parent and was unlinked,
+  and the comments written on GitHub were marked as deleted in Jiku and copied again. Now the pair
+  is stored under the new issue, the tasks keep their requirement, and each comment link moves to
+  its copy (matched by the connector's marker, or by author and text). A transferred issue seen by a
+  poll in a mapped repo is followed, never imported as a new requirement.
+
 ## [1.3.2] - 2026-11-30
 
 A requirement or task whose issue is created again keeps its comment history in Jiku. An installation

@@ -29,6 +29,11 @@ for agents is in [CLAUDE.md](CLAUDE.md#cutting-a-release).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-01
+
+Issues transferred to another repo keep syncing, with their tasks and comments. An installation
+upgraded from 1.3.2 keeps working exactly as before, with the same mapping and state.
+
 ### Fixed
 
 - **Issues transferred to another repo keep syncing, with their tasks and comments.** GitHub's
